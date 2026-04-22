@@ -7,7 +7,7 @@
 $host = 'localhost';
 $dbname = 'smart_attendance';
 $user = 'root';
-$pass = ''; // Default XAMPP/WAMP empty password
+$pass = 'naveen2006'; // Default XAMPP/WAMP empty password
 
 try {
     // Creating the PDO instance
