@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mark Attendance - Smart Attendance</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav>
+        <div class="brand">
+            <img src="logo.png" alt="Logo" style="height: 32px; border-radius: 4px;">
+            Smart Attendance
+        </div>
+        <div class="nav-links">
+            <a href="index.html">Dashboard</a>
+            <a href="add_student.html">Add Student</a>
+            <a href="mark_attendance.html" class="active">Mark Attendance</a>
+            <a href="report.html">Reports</a>
+            <a href="settings.html">Settings</a>
+        </div>
+    </nav>
+    <div class="container">
+        <div class="card">
+            <h2>Mark Daily Attendance</h2>
+            <div id="alert-box" class="alert" style="display:none;"></div>
+            
+            <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                <div class="form-group" style="flex: 1; min-width: 200px;">
+                    <label>Select Department</label>
+                    <select id="dept" onchange="loadStudents()">
+                        <option value="">-- Choose --</option>
+                        <option value="Computer Science">Computer Science</option>
+                        <option value="Electronics and Communication">Electronics and Communication</option>
+                        <option value="Information Technology">Information Technology</option>
+                        <option value="Mechanical Engineering">Mechanical Engineering</option>
+                    </select>
+                </div>
+                <div class="form-group" style="flex: 1; min-width: 200px;">
+                    <label>Date</label>
+                    <input type="date" id="date" onchange="loadStudents()">
+                </div>
+            </div>
+        </div>
+
+        <div class="card" id="studentListCard" style="display:none;">
+            <h3>Student List</h3>
+            <form id="attendanceForm">
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Roll Number</th>
+                                <th>Name</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="studentTableBody">
+                            <!-- Injected by JavaScript Native Fetch -->
+                        </tbody>
+                    </table>
+                </div>
+                <div style="margin-top: 1.5rem;">
+                    <button type="submit">Save Attendance Data</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Set date to today instantly
+        document.getElementById('date').valueAsDate = new Date();
+        
+        function loadStudents() {
+            const dept = document.getElementById('dept').value;
+            const date = document.getElementById('date').value;
+            if (!dept) {
+                document.getElementById('studentListCard').style.display = 'none';
+                return;
+            }
+
+            fetch(`api_mark_attendance.php?dept=${encodeURIComponent(dept)}&date=${date}`)
+            .then(res => res.json())
+            .then(students => {
+                const tbody = document.getElementById('studentTableBody');
+                tbody.innerHTML = '';
+                
+                if (students.length === 0) {
+                    document.getElementById('studentListCard').style.display = 'none';
+                    return;
+                }
+                
+                document.getElementById('studentListCard').style.display = 'block';
+                
+                students.forEach(s => {
+                    const tr = document.createElement('tr');
+                    const checkedPresent = s.current_status === 'Present' ? 'checked' : '';
+                    const checkedAbsent = s.current_status === 'Absent' ? 'checked' : '';
+                    
+                    tr.innerHTML = `
+                        <td>${s.roll_no}</td>
+                        <td>${s.name}</td>
+                        <td>
+                            <div class="status-radios">
+                                <label><input type="radio" required name="status_${s.id}" value="Present" ${checkedPresent}> <span style="color: var(--success); font-weight: 500;">Present</span></label>
+                                <label><input type="radio" required name="status_${s.id}" value="Absent" ${checkedAbsent}> <span style="color: var(--danger); font-weight: 500;">Absent</span></label>
+                            </div>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            });
+        }
+
+        document.getElementById('attendanceForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const date = document.getElementById('date').value;
+            const payload = { date: date, status: {} };
+            
+            const inputs = document.querySelectorAll('input[type="radio"]:checked');
+            inputs.forEach(input => {
+                const studentId = input.name.split('_')[1];
+                payload.status[studentId] = input.value;
+            });
+
+            fetch('api_mark_attendance.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            })
+            .then(res => res.json())
+            .then(data => {
+                const alertBox = document.getElementById('alert-box');
+                alertBox.style.display = 'block';
+                alertBox.innerText = data.message;
+                alertBox.className = data.status === 'success' ? 'alert alert-success' : 'alert alert-danger';
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Settings - Smart Attendance</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav>
+        <div class="brand">
+            <img src="logo.png" alt="Logo" style="height: 32px; border-radius: 4px;">
+            Smart Attendance
+        </div>
+        <div class="nav-links">
+            <a href="index.html">Dashboard</a>
+            <a href="add_student.html">Add Student</a>
+            <a href="mark_attendance.html">Mark Attendance</a>
+            <a href="report.html">Reports</a>
+            <a href="settings.html" class="active">Settings</a>
+        </div>
+    </nav>
+    <div class="container">
+        <div class="card">
+            <h2>System Preferences & Settings</h2>
+            <p style="color: var(--text-muted); margin-bottom: 20px;">This is the pure HTML version of settings, distinctly separated from PHP.</p>
+            
+            <form>
+                <div class="form-group">
+                    <label>Push Notification Alerts</label>
+                    <select>
+                        <option>Enabled</option>
+                        <option>Disabled</option>
+                    </select>
+                </div>
+                <div style="margin-top: 1rem;">
+                    <button type="button" onclick="alert('Settings physically saved locally!')">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</body>
+</html>

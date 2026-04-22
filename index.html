@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Smart Attendance</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+    <nav>
+        <div class="brand">
+            <img src="logo.png" alt="Logo" style="height: 32px; border-radius: 4px;">
+            Smart Attendance
+        </div>
+        <div class="nav-links">
+            <a href="index.html" class="active">Dashboard</a>
+            <a href="add_student.html">Add Student</a>
+            <a href="mark_attendance.html">Mark Attendance</a>
+            <a href="report.html">Reports</a>
+            <a href="settings.html">Settings</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <h1>Dashboard Overview</h1>
+
+        <div class="dashboard-grid">
+            <div class="stat-card success-border">
+                <div class="stat-title">Total Students</div>
+                <div class="stat-value" id="val-total">-</div>
+            </div>
+            <div class="stat-card warning-border">
+                <div class="stat-title">Present Today</div>
+                <div class="stat-value" id="val-present">-</div>
+            </div>
+            <div class="stat-card danger-border">
+                <div class="stat-title">Absent Today</div>
+                <div class="stat-value" id="val-absent">-</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-title">Unmarked Today</div>
+                <div class="stat-value" id="val-unmarked">-</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Attendance Trend (Recent Days)</h2>
+            <canvas id="trendChart" height="100"></canvas>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            fetch('api_dashboard.php')
+                .then(res => res.json())
+                .then(data => {
+                    if (data.error) {
+                        alert("Error loading data: " + data.error);
+                        return;
+                    }
+
+                    document.getElementById('val-total').innerText = data.total_students;
+                    document.getElementById('val-present').innerText = data.present_today;
+                    document.getElementById('val-absent').innerText = data.absent_today;
+                    document.getElementById('val-unmarked').innerText = data.unmarked_today;
+
+                    const ctx = document.getElementById('trendChart').getContext('2d');
+                    const labels = data.trend.map(t => t.date);
+                    const presents = data.trend.map(t => t.present_count);
+                    const absents = data.trend.map(t => t.absent_count);
+
+                    new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: labels,
+                            datasets: [
+                                {
+                                    label: 'Present',
+                                    data: presents,
+                                    backgroundColor: '#10b981',
+                                    borderRadius: 4
+                                },
+                                {
+                                    label: 'Absent',
+                                    data: absents,
+                                    backgroundColor: '#ef4444',
+                                    borderRadius: 4
+                                }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    ticks: { stepSize: 1 }
+                                }
+                            },
+                            plugins: {
+                                legend: {
+                                    position: 'top',
+                                }
+                            }
+                        }
+                    });
+                })
+                .catch(err => console.error('Error fetching dashboard data:', err));
+        });
+    </script>
+</body>
+
+</html>
