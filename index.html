@@ -1,115 +1,326 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard - Smart Attendance</title>
-    <link rel="stylesheet" href="style.css">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Smart Attendance System - Monitor student attendance with analytics, predictions and shortage alerts." />
+  <title>Smart Attendance System | Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 </head>
-
 <body>
-    <nav>
-        <div class="brand">
-            <img src="logo.png" alt="Logo" style="height: 32px; border-radius: 4px;">
-            Smart Attendance
-        </div>
-        <div class="nav-links">
-            <a href="index.html" class="active">Dashboard</a>
-            <a href="add_student.html">Add Student</a>
-            <a href="mark_attendance.html">Mark Attendance</a>
-            <a href="report.html">Reports</a>
-            <a href="settings.html">Settings</a>
-        </div>
-    </nav>
 
-    <div class="container">
-        <h1>Dashboard Overview</h1>
+<!-- ══════════════════════════════════════════════
+     NAVIGATION BAR
+══════════════════════════════════════════════ -->
+<nav class="navbar" id="navbar">
+  <div class="nav-container">
+    <div class="nav-brand">
+      <div class="nav-logo">📊</div>
+      <div>
+        <span class="nav-title">SmartAttend</span>
+        <span class="nav-subtitle">Attendance System</span>
+      </div>
+    </div>
+    <button class="hamburger" id="hamburger" aria-label="Toggle menu" onclick="toggleMenu()">
+      <span></span><span></span><span></span>
+    </button>
+    <ul class="nav-links" id="navLinks">
+      <li><a href="index.html" class="nav-link active" id="nav-home">🏠 Home</a></li>
+      <li><a href="add_student.html" class="nav-link" id="nav-add">➕ Add Student</a></li>
+      <li><a href="mark_attendance.html" class="nav-link" id="nav-mark">✅ Mark Attendance</a></li>
+      <li><a href="report.html" class="nav-link" id="nav-report">📈 Reports</a></li>
+    </ul>
+  </div>
+</nav>
 
-        <div class="dashboard-grid">
-            <div class="stat-card success-border">
-                <div class="stat-title">Total Students</div>
-                <div class="stat-value" id="val-total">-</div>
-            </div>
-            <div class="stat-card warning-border">
-                <div class="stat-title">Present Today</div>
-                <div class="stat-value" id="val-present">-</div>
-            </div>
-            <div class="stat-card danger-border">
-                <div class="stat-title">Absent Today</div>
-                <div class="stat-value" id="val-absent">-</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-title">Unmarked Today</div>
-                <div class="stat-value" id="val-unmarked">-</div>
-            </div>
-        </div>
+<!-- ══════════════════════════════════════════════
+     MAIN CONTENT
+══════════════════════════════════════════════ -->
+<main class="main-content">
 
-        <div class="card">
-            <h2>Attendance Trend (Recent Days)</h2>
-            <canvas id="trendChart" height="100"></canvas>
-        </div>
+  <!-- Page Header -->
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">📊 Dashboard</h1>
+      <p class="page-subtitle" id="todayDate">Loading...</p>
+    </div>
+    <div class="header-actions">
+      <span class="live-badge">🔴 LIVE</span>
+    </div>
+  </div>
+
+  <!-- ── Stats Cards ─────────────────────────────── -->
+  <div class="stats-grid" id="statsGrid">
+    <div class="stat-card stat-blue loading-shimmer" id="card-total">
+      <div class="stat-icon">👥</div>
+      <div class="stat-info">
+        <div class="stat-value" id="totalStudents">--</div>
+        <div class="stat-label">Total Students</div>
+      </div>
+      <div class="stat-trend">Registered</div>
+    </div>
+    <div class="stat-card stat-green loading-shimmer" id="card-present">
+      <div class="stat-icon">✅</div>
+      <div class="stat-info">
+        <div class="stat-value" id="todayPresent">--</div>
+        <div class="stat-label">Present Today</div>
+      </div>
+      <div class="stat-trend" id="presentPct">--%</div>
+    </div>
+    <div class="stat-card stat-red loading-shimmer" id="card-absent">
+      <div class="stat-icon">❌</div>
+      <div class="stat-info">
+        <div class="stat-value" id="todayAbsent">--</div>
+        <div class="stat-label">Absent Today</div>
+      </div>
+      <div class="stat-trend" id="absentPct">--%</div>
+    </div>
+    <div class="stat-card stat-orange loading-shimmer" id="card-shortage">
+      <div class="stat-icon">⚠️</div>
+      <div class="stat-info">
+        <div class="stat-value" id="shortageCount">--</div>
+        <div class="stat-label">Shortage Alerts</div>
+      </div>
+      <div class="stat-trend">Below 75%</div>
+    </div>
+  </div>
+
+  <!-- ── Charts Row ──────────────────────────────── -->
+  <div class="charts-grid">
+
+    <!-- Department-wise Pie Chart -->
+    <div class="card chart-card">
+      <div class="card-header">
+        <h2 class="card-title">🏫 Department Attendance</h2>
+        <span class="card-badge badge-blue">This Month</span>
+      </div>
+      <div class="chart-container">
+        <canvas id="deptPieChart"></canvas>
+      </div>
     </div>
 
-    <script>
-        document.addEventListener("DOMContentLoaded", () => {
-            fetch('api_dashboard.php')
-                .then(res => res.json())
-                .then(data => {
-                    if (data.error) {
-                        alert("Error loading data: " + data.error);
-                        return;
-                    }
+    <!-- Weekly Trend Bar Chart -->
+    <div class="card chart-card">
+      <div class="card-header">
+        <h2 class="card-title">📅 Attendance Trend</h2>
+        <span class="card-badge badge-green">Last 10 Days</span>
+      </div>
+      <div class="chart-container">
+        <canvas id="trendBarChart"></canvas>
+      </div>
+    </div>
 
-                    document.getElementById('val-total').innerText = data.total_students;
-                    document.getElementById('val-present').innerText = data.present_today;
-                    document.getElementById('val-absent').innerText = data.absent_today;
-                    document.getElementById('val-unmarked').innerText = data.unmarked_today;
+  </div>
 
-                    const ctx = document.getElementById('trendChart').getContext('2d');
-                    const labels = data.trend.map(t => t.date);
-                    const presents = data.trend.map(t => t.present_count);
-                    const absents = data.trend.map(t => t.absent_count);
+  <!-- ── Shortage Alerts ─────────────────────────── -->
+  <div class="card" id="shortageCard">
+    <div class="card-header">
+      <h2 class="card-title">🚨 Shortage Alerts <span class="badge-danger" id="shortageBadge">0</span></h2>
+      <span class="card-badge badge-red">Below 75%</span>
+    </div>
+    <div id="shortageList">
+      <div class="loading-text">Loading alerts...</div>
+    </div>
+  </div>
 
-                    new Chart(ctx, {
-                        type: 'bar',
-                        data: {
-                            labels: labels,
-                            datasets: [
-                                {
-                                    label: 'Present',
-                                    data: presents,
-                                    backgroundColor: '#10b981',
-                                    borderRadius: 4
-                                },
-                                {
-                                    label: 'Absent',
-                                    data: absents,
-                                    backgroundColor: '#ef4444',
-                                    borderRadius: 4
-                                }
-                            ]
-                        },
-                        options: {
-                            responsive: true,
-                            scales: {
-                                y: {
-                                    beginAtZero: true,
-                                    ticks: { stepSize: 1 }
-                                }
-                            },
-                            plugins: {
-                                legend: {
-                                    position: 'top',
-                                }
-                            }
-                        }
-                    });
-                })
-                .catch(err => console.error('Error fetching dashboard data:', err));
-        });
-    </script>
+  <!-- ── Today's Attendance Summary ────────────────── -->
+  <div class="card" id="todaySummaryCard">
+    <div class="card-header">
+      <h2 class="card-title">🗓️ Today's Attendance Trend</h2>
+      <span class="card-badge badge-yellow">Present vs Absent</span>
+    </div>
+    <div class="chart-container" style="max-height:280px;">
+      <canvas id="todayDoughnut"></canvas>
+    </div>
+  </div>
+
+</main>
+
+<!-- ══════════════════════════════════════════════
+     FOOTER
+══════════════════════════════════════════════ -->
+<footer class="footer">
+  <p>Smart Attendance System &copy; 2026 | Built for College Project Submission</p>
+</footer>
+
+<script src="app.js"></script>
+<script>
+  // ── Dashboard Init ─────────────────────────────────────────────────────────
+  document.addEventListener('DOMContentLoaded', () => {
+    // Show today's date
+    document.getElementById('todayDate').textContent =
+      new Date().toLocaleDateString('en-IN', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+
+    loadDashboard();
+  });
+
+  // ── Fetch Dashboard Data ───────────────────────────────────────────────────
+  async function loadDashboard() {
+    try {
+      const res = await fetch('report.php?action=dashboard');
+      const data = await res.json();
+
+      if (!data.success) throw new Error(data.message);
+
+      // ── Remove shimmer ───────────────────────────────────────────
+      document.querySelectorAll('.loading-shimmer').forEach(el => el.classList.remove('loading-shimmer'));
+
+      // ── Stats Cards ─────────────────────────────────────────────
+      document.getElementById('totalStudents').textContent = data.total_students;
+      document.getElementById('todayPresent').textContent  = data.today_present;
+      document.getElementById('todayAbsent').textContent   = data.today_absent;
+      document.getElementById('shortageCount').textContent = data.shortage_students.length;
+
+      const total = data.today_present + data.today_absent;
+      document.getElementById('presentPct').textContent = total ? Math.round(data.today_present * 100 / total) + '%' : 'N/A';
+      document.getElementById('absentPct').textContent  = total ? Math.round(data.today_absent  * 100 / total) + '%' : 'N/A';
+      document.getElementById('shortageBadge').textContent = data.shortage_students.length;
+
+      // ── Shortage List ────────────────────────────────────────────
+      renderShortageList(data.shortage_students);
+
+      // ── Charts ──────────────────────────────────────────────────
+      renderDeptPieChart(data.dept_stats);
+      renderTrendChart(data.trend);
+      renderTodayDoughnut(data.today_present, data.today_absent);
+
+    } catch (err) {
+      console.error('Dashboard error:', err);
+      showError('statsGrid', 'Failed to load dashboard data. Make sure PHP server is running.');
+    }
+  }
+
+  // ── Shortage Alert List ────────────────────────────────────────────────────
+  function renderShortageList(students) {
+    const container = document.getElementById('shortageList');
+    if (!students || students.length === 0) {
+      container.innerHTML = '<div class="empty-state">🎉 No shortage alerts! All students are above 75%.</div>';
+      return;
+    }
+    const html = `
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>#</th><th>Student Name</th><th>Roll No</th><th>Dept</th>
+              <th>Present Days</th><th>Total Days</th><th>Attendance %</th><th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${students.map((s, i) => `
+              <tr class="shortage-row">
+                <td>${i + 1}</td>
+                <td><strong>${escHtml(s.name)}</strong></td>
+                <td><span class="roll-badge">${escHtml(s.roll_no)}</span></td>
+                <td>${escHtml(s.dept)}</td>
+                <td>${s.present_days}</td>
+                <td>${s.total_days}</td>
+                <td><span class="pct-badge pct-danger">${s.percentage}%</span></td>
+                <td><span class="alert-badge">⚠️ Shortage</span></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>`;
+    container.innerHTML = html;
+  }
+
+  // ── Department Pie Chart ───────────────────────────────────────────────────
+  function renderDeptPieChart(deptStats) {
+    if (!deptStats || deptStats.length === 0) return;
+
+    const labels = deptStats.map(d => d.dept);
+    const data   = deptStats.map(d => d.total > 0 ? Math.round(d.present * 100 / d.total) : 0);
+    const colors = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#06B6D4'];
+
+    const ctx = document.getElementById('deptPieChart').getContext('2d');
+    new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels,
+        datasets: [{ data, backgroundColor: colors, borderWidth: 3, borderColor: '#1a1f2e' }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'bottom', labels: { color: '#94a3b8', padding: 15 } },
+          tooltip: {
+            callbacks: { label: ctx => ` ${ctx.label}: ${ctx.raw}%` }
+          }
+        }
+      }
+    });
+  }
+
+  // ── Attendance Trend Bar Chart ─────────────────────────────────────────────
+  function renderTrendChart(trend) {
+    if (!trend || trend.length === 0) return;
+
+    const labels = trend.map(t => new Date(t.date).toLocaleDateString('en-IN', { month:'short', day:'numeric' }));
+    const data   = trend.map(t => t.percentage);
+
+    const ctx = document.getElementById('trendBarChart').getContext('2d');
+    new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{
+          label: 'Attendance %',
+          data,
+          backgroundColor: data.map(v => v >= 75 ? 'rgba(16,185,129,0.8)' : 'rgba(239,68,68,0.8)'),
+          borderRadius: 6,
+          borderSkipped: false
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: ctx => ` ${ctx.raw}% attendance` } }
+        },
+        scales: {
+          y: {
+            beginAtZero: true, max: 100,
+            ticks: { color: '#94a3b8', callback: v => v + '%' },
+            grid: { color: 'rgba(148,163,184,0.1)' }
+          },
+          x: { ticks: { color: '#94a3b8' }, grid: { display: false } }
+        }
+      }
+    });
+  }
+
+  // ── Today Doughnut Chart ───────────────────────────────────────────────────
+  function renderTodayDoughnut(present, absent) {
+    const ctx = document.getElementById('todayDoughnut').getContext('2d');
+    new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels: ['Present', 'Absent'],
+        datasets: [{
+          data: [present, absent],
+          backgroundColor: ['rgba(16,185,129,0.85)', 'rgba(239,68,68,0.85)'],
+          borderWidth: 3,
+          borderColor: '#1a1f2e'
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'bottom', labels: { color: '#94a3b8', padding: 20, font: { size: 13 } } },
+          tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.raw} students` } }
+        },
+        cutout: '65%'
+      }
+    });
+  }
+</script>
 </body>
-
 </html>

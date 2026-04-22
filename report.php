@@ -1,128 +1,375 @@
 <?php
+/**
+ * report.php - Backend API for attendance reports & analytics
+ * Provides: student list, monthly stats, date-wise records,
+ *           shortage alerts, and attendance prediction
+ *
+ * Bug fixes applied:
+ *  1. prediction 'remaining' now correctly uses the month being queried (not today's month)
+ *  2. datewise action uses prepared statements (no SQL injection via raw $date/$dept)
+ *  3. sanitize() removed - all DB queries use prepared statements
+ */
+
+header('Content-Type: application/json');
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type');
+
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    http_response_code(200);
+    exit;
+}
+
 require_once 'db.php';
 
-// Assume maximum working days in a hypothetical month/semester for predictive analysis
-// Here we use 30 as a constant constraint for the model.
-$MAX_WORKING_DAYS = 30;
+$action = $_GET['action'] ?? 'dashboard';
 
-// Gather total days marked across the system just for reference
-$stmt = $pdo->query("SELECT COUNT(DISTINCT date) as sys_total_days FROM attendance");
-$system_total_days = $stmt->fetch()['sys_total_days'];
+// ===================================================================
+// ACTION: dashboard - Overview stats for the main dashboard page
+// ===================================================================
+if ($action === 'dashboard') {
+    $today = date('Y-m-d');
+    $month = date('Y-m');
 
-// Student metrics and attendance history query
-$query = "
-    SELECT 
-        s.id, 
-        s.name, 
-        s.roll_no, 
-        s.dept,
-        COUNT(a.id) as marked_days,
-        SUM(CASE WHEN a.status = 'Present' THEN 1 ELSE 0 END) as present_days,
-        SUM(CASE WHEN a.status = 'Absent' THEN 1 ELSE 0 END) as absent_days
-    FROM students s
-    LEFT JOIN attendance a ON s.id = a.student_id
-    GROUP BY s.id
-    ORDER BY s.roll_no ASC
-";
-$students = $pdo->query($query)->fetchAll();
+    // Total number of registered students
+    $totalStudents = $conn->query("SELECT COUNT(*) AS cnt FROM students")->fetch_assoc()['cnt'];
 
+    // Count of students marked Present today
+    $stmt = $conn->prepare("SELECT COUNT(*) AS cnt FROM attendance WHERE date = ? AND status = 'Present'");
+    $stmt->bind_param('s', $today);
+    $stmt->execute();
+    $todayPresent = (int)$stmt->get_result()->fetch_assoc()['cnt'];
+    $stmt->close();
+
+    // Count of students marked Absent today
+    $stmt = $conn->prepare("SELECT COUNT(*) AS cnt FROM attendance WHERE date = ? AND status = 'Absent'");
+    $stmt->bind_param('s', $today);
+    $stmt->execute();
+    $todayAbsent = (int)$stmt->get_result()->fetch_assoc()['cnt'];
+    $stmt->close();
+
+    // Students below 75% this month
+    $stmt = $conn->prepare("
+        SELECT s.id, s.name, s.roll_no, s.dept,
+               COUNT(a.id) AS total_days,
+               SUM(CASE WHEN a.status='Present' THEN 1 ELSE 0 END) AS present_days,
+               ROUND(SUM(CASE WHEN a.status='Present' THEN 1 ELSE 0 END) * 100.0 / COUNT(a.id), 1) AS percentage
+        FROM students s
+        INNER JOIN attendance a ON a.student_id = s.id AND DATE_FORMAT(a.date,'%Y-%m') = ?
+        GROUP BY s.id
+        HAVING total_days > 0 AND percentage < 75
+        ORDER BY percentage ASC
+    ");
+    $stmt->bind_param('s', $month);
+    $stmt->execute();
+    $shortageResult   = $stmt->get_result();
+    $shortageStudents = [];
+    while ($row = $shortageResult->fetch_assoc()) {
+        $shortageStudents[] = $row;
+    }
+    $stmt->close();
+
+    // Department-wise attendance for current month
+    $stmt = $conn->prepare("
+        SELECT s.dept,
+               COUNT(a.id) AS total,
+               SUM(CASE WHEN a.status='Present' THEN 1 ELSE 0 END) AS present
+        FROM students s
+        LEFT JOIN attendance a ON a.student_id = s.id AND DATE_FORMAT(a.date,'%Y-%m') = ?
+        GROUP BY s.dept
+        ORDER BY s.dept
+    ");
+    $stmt->bind_param('s', $month);
+    $stmt->execute();
+    $deptResult = $stmt->get_result();
+    $deptStats  = [];
+    while ($row = $deptResult->fetch_assoc()) {
+        $deptStats[] = $row;
+    }
+    $stmt->close();
+
+    // Last 10 days attendance trend
+    $trendResult = $conn->query("
+        SELECT date,
+               COUNT(*) AS total,
+               SUM(CASE WHEN status='Present' THEN 1 ELSE 0 END) AS present
+        FROM attendance
+        GROUP BY date
+        ORDER BY date DESC
+        LIMIT 10
+    ");
+    $trend = [];
+    while ($row = $trendResult->fetch_assoc()) {
+        $trend[] = [
+            'date'       => $row['date'],
+            'percentage' => $row['total'] > 0 ? round($row['present'] * 100 / $row['total'], 1) : 0
+        ];
+    }
+    $trend = array_reverse($trend); // Chronological order for chart
+
+    sendJSON([
+        'success'           => true,
+        'total_students'    => (int)$totalStudents,
+        'today_present'     => $todayPresent,
+        'today_absent'      => $todayAbsent,
+        'shortage_students' => $shortageStudents,
+        'dept_stats'        => $deptStats,
+        'trend'             => $trend,
+        'today'             => $today,
+        'month'             => $month
+    ]);
+}
+
+// ===================================================================
+// ACTION: monthly - Monthly report + prediction for all students
+// ===================================================================
+elseif ($action === 'monthly') {
+    $month = $_GET['month'] ?? date('Y-m');
+
+    if (!preg_match('/^\d{4}-\d{2}$/', $month)) {
+        sendJSON(['success' => false, 'message' => 'Invalid month format. Use YYYY-MM'], 400);
+    }
+
+    $stmt = $conn->prepare("
+        SELECT s.id, s.name, s.roll_no, s.dept,
+               COUNT(a.id) AS total_days,
+               SUM(CASE WHEN a.status='Present' THEN 1 ELSE 0 END) AS present_days,
+               SUM(CASE WHEN a.status='Absent'  THEN 1 ELSE 0 END) AS absent_days,
+               ROUND(
+                 COALESCE(
+                   SUM(CASE WHEN a.status='Present' THEN 1 ELSE 0 END) * 100.0 / NULLIF(COUNT(a.id),0),
+                 0), 1
+               ) AS percentage
+        FROM students s
+        LEFT JOIN attendance a ON a.student_id = s.id AND DATE_FORMAT(a.date,'%Y-%m') = ?
+        GROUP BY s.id
+        ORDER BY s.dept, s.roll_no
+    ");
+    $stmt->bind_param('s', $month);
+    $stmt->execute();
+    $result = $stmt->get_result();
+    $stmt->close();
+
+    // ---------------------------------------------------------------
+    // BUG FIX: Compute 'remaining' days based on the QUERIED month,
+    // not always the current month. For past months, remaining = 0.
+    // ---------------------------------------------------------------
+    $monthYear  = (int)substr($month, 0, 4);
+    $monthNum   = (int)substr($month, 5, 2);
+    $daysInMonth = cal_days_in_month(CAL_GREGORIAN, $monthNum, $monthYear);
+
+    $currentMonthStr = date('Y-m');
+    if ($month === $currentMonthStr) {
+        // Current month: remaining = days left after today
+        $todayDay   = (int)date('j');
+        $currentDay = min($todayDay, $daysInMonth);
+        $remaining  = max(0, $daysInMonth - $currentDay);
+    } else {
+        // Past month: month is finished, no days remaining
+        $remaining = 0;
+    }
+
+    $records = [];
+    while ($row = $result->fetch_assoc()) {
+        $row['shortage'] = ($row['total_days'] > 0 && (float)$row['percentage'] < 75);
+
+        $present = (int)$row['present_days'];
+        $total   = (int)$row['total_days'];
+
+        // Prediction using linear (average-based) projection
+        // Best case: student attends ALL remaining classes
+        $bestCase = ($total + $remaining) > 0
+            ? round(($present + $remaining) / ($total + $remaining) * 100, 1)
+            : 0;
+
+        // Worst case: student misses ALL remaining classes
+        $worstCase = ($total + $remaining) > 0
+            ? round($present / ($total + $remaining) * 100, 1)
+            : 0;
+
+        // Expected: student maintains their current attendance rate
+        $currentRate  = $total > 0 ? $present / $total : 0;
+        $expectedCase = ($total + $remaining) > 0
+            ? round(($present + $currentRate * $remaining) / ($total + $remaining) * 100, 1)
+            : 0;
+
+        // How many MORE classes a student must attend to reach 75%
+        $needsToAttend = 0;
+        if ($remaining > 0 && $worstCase < 75) {
+            $needed = (int)ceil(0.75 * ($total + $remaining) - $present);
+            $needsToAttend = max(0, min($needed, $remaining));
+        }
+
+        $row['prediction'] = [
+            'best_case'          => $bestCase,
+            'worst_case'         => $worstCase,
+            'expected_case'      => $expectedCase,
+            'days_remaining'     => $remaining,
+            'will_fall_below_75' => $expectedCase < 75,
+            'needs_to_attend'    => $needsToAttend
+        ];
+
+        $records[] = $row;
+    }
+
+    sendJSON(['success' => true, 'month' => $month, 'records' => $records]);
+}
+
+// ===================================================================
+// ACTION: datewise - Attendance records for a specific date
+// Bug fix: now uses prepared statements instead of raw SQL string
+// ===================================================================
+elseif ($action === 'datewise') {
+    $date = $_GET['date'] ?? date('Y-m-d');
+    $dept = trim($_GET['dept'] ?? '');
+
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+        sendJSON(['success' => false, 'message' => 'Invalid date format. Use YYYY-MM-DD'], 400);
+    }
+
+    if (!empty($dept)) {
+        // With department filter - use prepared statement with dept param
+        $stmt = $conn->prepare("
+            SELECT s.id, s.name, s.roll_no, s.dept,
+                   COALESCE(a.status, 'Not Marked') AS status
+            FROM students s
+            LEFT JOIN attendance a ON a.student_id = s.id AND a.date = ?
+            WHERE s.dept = ?
+            ORDER BY s.dept, s.roll_no
+        ");
+        $stmt->bind_param('ss', $date, $dept);
+    } else {
+        // No department filter
+        $stmt = $conn->prepare("
+            SELECT s.id, s.name, s.roll_no, s.dept,
+                   COALESCE(a.status, 'Not Marked') AS status
+            FROM students s
+            LEFT JOIN attendance a ON a.student_id = s.id AND a.date = ?
+            ORDER BY s.dept, s.roll_no
+        ");
+        $stmt->bind_param('s', $date);
+    }
+
+    $stmt->execute();
+    $result = $stmt->get_result();
+    $stmt->close();
+
+    $records      = [];
+    $presentCount = 0;
+    $absentCount  = 0;
+
+    while ($row = $result->fetch_assoc()) {
+        $records[] = $row;
+        if ($row['status'] === 'Present') {
+            $presentCount++;
+        } elseif ($row['status'] === 'Absent') {
+            $absentCount++;
+        }
+    }
+
+    sendJSON([
+        'success'       => true,
+        'date'          => $date,
+        'records'       => $records,
+        'present_count' => $presentCount,
+        'absent_count'  => $absentCount,
+        'total'         => count($records)
+    ]);
+}
+
+// ===================================================================
+// ACTION: student - Detailed attendance for one specific student
+// ===================================================================
+elseif ($action === 'student') {
+    $studentId = (int)($_GET['id'] ?? 0);
+    $month     = trim($_GET['month'] ?? date('Y-m'));
+
+    if ($studentId <= 0) {
+        sendJSON(['success' => false, 'message' => 'Invalid student ID'], 400);
+    }
+    if (!preg_match('/^\d{4}-\d{2}$/', $month)) {
+        sendJSON(['success' => false, 'message' => 'Invalid month format. Use YYYY-MM'], 400);
+    }
+
+    // Fetch student info
+    $stmt = $conn->prepare("SELECT * FROM students WHERE id = ?");
+    $stmt->bind_param('i', $studentId);
+    $stmt->execute();
+    $student = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    if (!$student) {
+        sendJSON(['success' => false, 'message' => 'Student not found'], 404);
+    }
+
+    // Fetch attendance records for the requested month
+    $stmt2 = $conn->prepare("
+        SELECT date, status FROM attendance
+        WHERE student_id = ? AND DATE_FORMAT(date,'%Y-%m') = ?
+        ORDER BY date ASC
+    ");
+    $stmt2->bind_param('is', $studentId, $month);
+    $stmt2->execute();
+    $res = $stmt2->get_result();
+    $stmt2->close();
+
+    $records = [];
+    $present = 0;
+    $absent  = 0;
+
+    while ($row = $res->fetch_assoc()) {
+        $records[] = $row;
+        if ($row['status'] === 'Present') {
+            $present++;
+        } else {
+            $absent++;
+        }
+    }
+
+    $total      = $present + $absent;
+    $percentage = $total > 0 ? round($present * 100 / $total, 1) : 0;
+
+    sendJSON([
+        'success'    => true,
+        'student'    => $student,
+        'month'      => $month,
+        'records'    => $records,
+        'present'    => $present,
+        'absent'     => $absent,
+        'total'      => $total,
+        'percentage' => $percentage,
+        'shortage'   => $percentage < 75
+    ]);
+}
+
+// ===================================================================
+// ACTION: get_students - All registered students list
+// ===================================================================
+elseif ($action === 'get_students') {
+    $result   = $conn->query("SELECT id, name, roll_no, dept FROM students ORDER BY dept, roll_no");
+    $students = [];
+    while ($row = $result->fetch_assoc()) {
+        $students[] = $row;
+    }
+    sendJSON(['success' => true, 'students' => $students]);
+}
+
+// ===================================================================
+// ACTION: get_departments - Unique department list
+// ===================================================================
+elseif ($action === 'get_departments') {
+    $result = $conn->query("SELECT DISTINCT dept FROM students ORDER BY dept");
+    $depts  = [];
+    while ($row = $result->fetch_assoc()) {
+        $depts[] = $row['dept'];
+    }
+    sendJSON(['success' => true, 'departments' => $depts]);
+}
+
+// Unknown action fallback
+else {
+    sendJSON(['success' => false, 'message' => "Unknown action: " . htmlspecialchars($action)], 400);
+}
+
+$conn->close();
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Reports & Analytics - Smart Attendance</title>
-    <link rel="stylesheet" href="style.css">
-</head>
-<body>
-    <nav>
-        <div class="brand">
-            <img src="logo.png" alt="Logo" style="height: 32px; border-radius: 4px;">
-            Smart Attendance
-        </div>
-        <div class="nav-links">
-            <a href="index.html">Dashboard</a>
-            <a href="add_student.php">Add Student</a>
-            <a href="mark_attendance.php">Mark Attendance</a>
-            <a href="report.php" class="active">Reports</a>
-        </div>
-    </nav>
-
-    <div class="container">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-            <h1>Attendance Reports & Status Alerts</h1>
-        </div>
-        
-        <div class="alert" style="background-color: #f0f9ff; border: 1px solid #bae6fd; color: #0369a1;">
-            <strong>Prediction Algorithm Setup:</strong> The system estimates the student's final trajectory assuming a <strong><?= $MAX_WORKING_DAYS ?> day</strong> evaluation period.
-        </div>
-
-        <div class="card table-responsive">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Roll No</th>
-                        <th>Name</th>
-                        <th>Present / Total Days</th>
-                        <th>Current %</th>
-                        <th>Prediction & Alert</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($students as $student): ?>
-                        <?php 
-                            $marked = (int)$student['marked_days'];
-                            $present = (int)$student['present_days'];
-                            
-                            $current_pct = 0;
-                            if ($marked > 0) {
-                                $current_pct = ($present / $marked) * 100;
-                            }
-                            
-                            // Algorithm to predict if they fall short
-                            $days_remaining = max(0, $MAX_WORKING_DAYS - $marked);
-                            $max_possible_present = $present + $days_remaining;
-                            
-                            // Prevent division by zero mathematically if max days is 0. 
-                            $max_possible_pct = ($MAX_WORKING_DAYS > 0) ? ($max_possible_present / $MAX_WORKING_DAYS) * 100 : 0;
-                            
-                            $alert_html = "";
-                            $row_class = "";
-
-                            if ($marked == 0) {
-                                $alert_html = "<span class='badge' style='background-color: #e5e7eb; color: #374151'>No Data</span>";
-                            } else {
-                                if ($max_possible_pct < 75) {
-                                    // Even with perfect future attendance, they will fall below 75%
-                                    $row_class = "danger-row";
-                                    $alert_html = "<span class='badge absent'>Danger: Cannot reach 75%</span>";
-                                } else if ($current_pct < 75) {
-                                    // Currently below 75%, need to improve
-                                    $row_class = "warning-row";
-                                    $alert_html = "<span class='badge' style='background-color:#fef3c7; color:#b45309;'>Warning: Dropping below 75%</span>";
-                                } else {
-                                    // Safety: currently >= 75%
-                                    $alert_html = "<span class='badge present'>Safe Track</span>";
-                                }
-                            }
-                            
-                            // Hard Highlight logic for current low percentage (per requirements: "Highlight low attendance students in red")
-                            $pct_class = ($current_pct < 75 && $current_pct > 0) ? "low-attendance" : "";
-                        ?>
-                        <tr class="<?= $row_class ?>">
-                            <td><?= htmlspecialchars($student['roll_no']) ?></td>
-                            <td><?= htmlspecialchars($student['name']) ?></td>
-                            <td><?= $present ?> / <?= $marked ?></td>
-                            <td class="<?= $pct_class ?>">
-                                <?= $marked > 0 ? number_format($current_pct, 1) . "%" : "N/A" ?>
-                            </td>
-                            <td><?= $alert_html ?></td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-    </div>
-</body>
-</html>

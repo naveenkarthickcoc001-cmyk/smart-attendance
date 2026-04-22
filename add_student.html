@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Smart Attendance System - Add new student registration." />
+  <title>Add Student | Smart Attendance System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- NAVBAR -->
+<nav class="navbar" id="navbar">
+  <div class="nav-container">
+    <div class="nav-brand">
+      <div class="nav-logo">📊</div>
+      <div>
+        <span class="nav-title">SmartAttend</span>
+        <span class="nav-subtitle">Attendance System</span>
+      </div>
+    </div>
+    <button class="hamburger" id="hamburger" aria-label="Toggle menu" onclick="toggleMenu()">
+      <span></span><span></span><span></span>
+    </button>
+    <ul class="nav-links" id="navLinks">
+      <li><a href="index.html" class="nav-link" id="nav-home">🏠 Home</a></li>
+      <li><a href="add_student.html" class="nav-link active" id="nav-add">➕ Add Student</a></li>
+      <li><a href="mark_attendance.html" class="nav-link" id="nav-mark">✅ Mark Attendance</a></li>
+      <li><a href="report.html" class="nav-link" id="nav-report">📈 Reports</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="main-content">
+  <!-- Page Header -->
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">➕ Add Student</h1>
+      <p class="page-subtitle">Register a new student into the system</p>
+    </div>
+  </div>
+
+  <div class="form-layout">
+
+    <!-- ── Registration Form ──────────────────────────── -->
+    <div class="card form-card">
+      <div class="card-header">
+        <h2 class="card-title">📝 Student Registration</h2>
+        <span class="card-badge badge-blue">New Entry</span>
+      </div>
+
+      <form id="addStudentForm" novalidate>
+
+        <!-- Name -->
+        <div class="form-group">
+          <label for="studentName" class="form-label">Full Name <span class="required">*</span></label>
+          <input type="text" id="studentName" name="name" class="form-input"
+                 placeholder="e.g. Aarav Sharma" autocomplete="name"
+                 minlength="2" maxlength="100" required />
+          <span class="form-error" id="nameError"></span>
+        </div>
+
+        <!-- Roll Number -->
+        <div class="form-group">
+          <label for="rollNo" class="form-label">Roll Number <span class="required">*</span></label>
+          <input type="text" id="rollNo" name="roll_no" class="form-input"
+                 placeholder="e.g. CSE005" autocomplete="off"
+                 pattern="[A-Za-z0-9_-]{2,20}" required />
+          <span class="form-hint">2–20 alphanumeric characters (e.g. CSE005)</span>
+          <span class="form-error" id="rollError"></span>
+        </div>
+
+        <!-- Department -->
+        <div class="form-group">
+          <label for="dept" class="form-label">Department <span class="required">*</span></label>
+          <select id="dept" name="dept" class="form-input form-select" required>
+            <option value="">-- Select Department --</option>
+            <option value="Computer Science">Computer Science</option>
+            <option value="Electronics">Electronics</option>
+            <option value="Mechanical">Mechanical</option>
+            <option value="Civil">Civil</option>
+            <option value="Information Technology">Information Technology</option>
+            <option value="Electrical">Electrical</option>
+          </select>
+          <span class="form-error" id="deptError"></span>
+        </div>
+
+        <!-- Email (optional) -->
+        <div class="form-group">
+          <label for="email" class="form-label">Email Address <span class="optional">(optional)</span></label>
+          <input type="email" id="email" name="email" class="form-input"
+                 placeholder="e.g. student@college.edu" autocomplete="email" />
+          <span class="form-error" id="emailError"></span>
+        </div>
+
+        <!-- Phone (optional) -->
+        <div class="form-group">
+          <label for="phone" class="form-label">Phone Number <span class="optional">(optional)</span></label>
+          <input type="tel" id="phone" name="phone" class="form-input"
+                 placeholder="10-digit number" maxlength="10"
+                 pattern="[0-9]{10}" autocomplete="tel" />
+          <span class="form-error" id="phoneError"></span>
+        </div>
+
+        <!-- Submit -->
+        <button type="submit" class="btn btn-primary btn-full" id="submitBtn">
+          <span id="submitText">➕ Register Student</span>
+          <span id="submitSpinner" class="spinner hidden"></span>
+        </button>
+
+      </form>
+
+      <!-- Feedback Message -->
+      <div id="formMessage" class="form-message hidden"></div>
+    </div>
+
+    <!-- ── Registered Students List ──────────────────── -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">👥 Registered Students</h2>
+        <span class="card-badge badge-green" id="studentCountBadge">Loading...</span>
+      </div>
+      <div id="studentsList">
+        <div class="loading-text">Loading students...</div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<footer class="footer">
+  <p>Smart Attendance System &copy; 2026 | Built for College Project Submission</p>
+</footer>
+
+<script src="app.js"></script>
+<script>
+  // ── Load students list on page load ─────────────────────────────────────────
+  document.addEventListener('DOMContentLoaded', loadStudents);
+
+  // ── Form Submission ──────────────────────────────────────────────────────────
+  document.getElementById('addStudentForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    clearErrors();
+
+    // Client-side validation
+    const name    = document.getElementById('studentName').value.trim();
+    const roll_no = document.getElementById('rollNo').value.trim().toUpperCase();
+    const dept    = document.getElementById('dept').value;
+    const email   = document.getElementById('email').value.trim();
+    const phone   = document.getElementById('phone').value.trim();
+
+    let valid = true;
+
+    if (name.length < 2) {
+      showFieldError('nameError', 'Name must be at least 2 characters'); valid = false;
+    }
+    if (!/^[A-Za-z0-9_-]{2,20}$/.test(roll_no)) {
+      showFieldError('rollError', 'Roll number must be 2-20 alphanumeric characters'); valid = false;
+    }
+    if (!dept) {
+      showFieldError('deptError', 'Please select a department'); valid = false;
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      showFieldError('emailError', 'Enter a valid email address'); valid = false;
+    }
+    if (phone && !/^[0-9]{10}$/.test(phone)) {
+      showFieldError('phoneError', 'Phone must be exactly 10 digits'); valid = false;
+    }
+    if (!valid) return;
+
+    // Show loading state
+    const submitBtn  = document.getElementById('submitBtn');
+    const submitText = document.getElementById('submitText');
+    const spinner    = document.getElementById('submitSpinner');
+    submitBtn.disabled = true;
+    submitText.textContent = 'Registering...';
+    spinner.classList.remove('hidden');
+
+    try {
+      const res  = await fetch('add_student.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, roll_no, dept, email, phone })
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        showFormMessage('success', `✅ ${data.message}`);
+        document.getElementById('addStudentForm').reset();
+        loadStudents(); // Refresh list
+      } else {
+        showFormMessage('error', `❌ ${data.message}`);
+      }
+    } catch (err) {
+      showFormMessage('error', '❌ Server error. Make sure PHP is running.');
+    } finally {
+      submitBtn.disabled = false;
+      submitText.textContent = '➕ Register Student';
+      spinner.classList.add('hidden');
+    }
+  });
+
+  // ── Fetch & Render Student List ──────────────────────────────────────────────
+  async function loadStudents() {
+    try {
+      const res  = await fetch('report.php?action=get_students');
+      const data = await res.json();
+
+      document.getElementById('studentCountBadge').textContent = (data.students?.length ?? 0) + ' Students';
+
+      if (!data.students || data.students.length === 0) {
+        document.getElementById('studentsList').innerHTML = '<div class="empty-state">No students registered yet.</div>';
+        return;
+      }
+
+      const html = `
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr><th>#</th><th>Name</th><th>Roll No</th><th>Department</th></tr>
+            </thead>
+            <tbody>
+              ${data.students.map((s, i) => `
+                <tr>
+                  <td>${i + 1}</td>
+                  <td><strong>${escHtml(s.name)}</strong></td>
+                  <td><span class="roll-badge">${escHtml(s.roll_no)}</span></td>
+                  <td>${escHtml(s.dept)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>`;
+      document.getElementById('studentsList').innerHTML = html;
+    } catch (err) {
+      document.getElementById('studentsList').innerHTML = '<div class="error-state">Failed to load students.</div>';
+    }
+  }
+
+  function clearErrors() {
+    ['nameError','rollError','deptError','emailError','phoneError'].forEach(id => {
+      document.getElementById(id).textContent = '';
+    });
+    document.getElementById('formMessage').classList.add('hidden');
+  }
+
+  function showFieldError(id, msg) {
+    document.getElementById(id).textContent = msg;
+  }
+
+  function showFormMessage(type, msg) {
+    const el = document.getElementById('formMessage');
+    el.className = `form-message ${type}`;
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+</script>
+</body>
+</html>

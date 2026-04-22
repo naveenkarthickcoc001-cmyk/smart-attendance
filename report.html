@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="View attendance reports - monthly, date-wise, and student-wise analytics." />
+  <title>Reports | Smart Attendance System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- NAVBAR -->
+<nav class="navbar" id="navbar">
+  <div class="nav-container">
+    <div class="nav-brand">
+      <div class="nav-logo">📊</div>
+      <div>
+        <span class="nav-title">SmartAttend</span>
+        <span class="nav-subtitle">Attendance System</span>
+      </div>
+    </div>
+    <button class="hamburger" id="hamburger" aria-label="Toggle menu" onclick="toggleMenu()">
+      <span></span><span></span><span></span>
+    </button>
+    <ul class="nav-links" id="navLinks">
+      <li><a href="index.html" class="nav-link" id="nav-home">🏠 Home</a></li>
+      <li><a href="add_student.html" class="nav-link" id="nav-add">➕ Add Student</a></li>
+      <li><a href="mark_attendance.html" class="nav-link" id="nav-mark">✅ Mark Attendance</a></li>
+      <li><a href="report.html" class="nav-link active" id="nav-report">📈 Reports</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="main-content">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">📈 Attendance Reports</h1>
+      <p class="page-subtitle">Monthly analysis, predictions & shortage alerts</p>
+    </div>
+  </div>
+
+  <!-- ── Report Type Tabs ───────────────────────────── -->
+  <div class="tab-container">
+    <button class="tab-btn active" id="tab-monthly" onclick="showTab('monthly')">📅 Monthly Report</button>
+    <button class="tab-btn" id="tab-datewise" onclick="showTab('datewise')">🗓️ Date-Wise</button>
+    <button class="tab-btn" id="tab-student" onclick="showTab('student')">👤 Student-Wise</button>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════
+       TAB 1: MONTHLY REPORT
+  ══════════════════════════════════════════════════ -->
+  <div id="pane-monthly" class="tab-pane active">
+
+    <!-- Filter row -->
+    <div class="card control-card">
+      <div class="controls-row">
+        <div class="form-group" style="margin:0;flex:1;">
+          <label for="monthPicker" class="form-label">📆 Select Month</label>
+          <input type="month" id="monthPicker" class="form-input" />
+        </div>
+        <div class="form-group" style="margin:0;flex:1;">
+          <label for="deptFilterReport" class="form-label">🏫 Department</label>
+          <select id="deptFilterReport" class="form-input form-select">
+            <option value="">All Departments</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" onclick="loadMonthlyReport()">🔍 Generate Report</button>
+      </div>
+    </div>
+
+    <!-- Chart and shortages -->
+    <div class="charts-grid" id="monthlyChartArea" style="display:none;">
+      <div class="card chart-card">
+        <div class="card-header">
+          <h2 class="card-title">📊 Attendance % per Student</h2>
+          <span class="card-badge badge-blue" id="monthLabel">--</span>
+        </div>
+        <div class="chart-container" style="min-height:350px;">
+          <canvas id="monthlyBarChart"></canvas>
+        </div>
+      </div>
+      <div class="card chart-card">
+        <div class="card-header">
+          <h2 class="card-title">🎯 Prediction Overview</h2>
+          <span class="card-badge badge-orange">End-of-Month Forecast</span>
+        </div>
+        <div class="chart-container" style="min-height:350px;">
+          <canvas id="predictionChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Monthly table -->
+    <div class="card" id="monthlyTableCard">
+      <div class="card-header">
+        <h2 class="card-title">📋 Monthly Attendance Report</h2>
+        <div style="display:flex;gap:.5rem;align-items:center;">
+          <span class="pct-badge pct-safe" style="font-size:.7rem;">≥75% Safe</span>
+          <span class="pct-badge pct-danger" style="font-size:.7rem;">&lt;75% Shortage</span>
+        </div>
+      </div>
+      <div id="monthlyTableBody">
+        <div class="loading-text">Select a month and click Generate Report</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════
+       TAB 2: DATE-WISE REPORT
+  ══════════════════════════════════════════════════ -->
+  <div id="pane-datewise" class="tab-pane hidden">
+    <div class="card control-card">
+      <div class="controls-row">
+        <div class="form-group" style="margin:0;flex:1;">
+          <label for="dateReportPicker" class="form-label">📅 Select Date</label>
+          <input type="date" id="dateReportPicker" class="form-input" />
+        </div>
+        <div class="form-group" style="margin:0;flex:1;">
+          <label for="deptFilterDate" class="form-label">🏫 Department</label>
+          <select id="deptFilterDate" class="form-input form-select">
+            <option value="">All Departments</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" onclick="loadDatewiseReport()">🔍 View Report</button>
+      </div>
+    </div>
+
+    <!-- Summary cards -->
+    <div class="mini-stats" id="dateStatCards" style="display:none;">
+      <div class="mini-stat mini-green"><span id="dPresent">0</span><small>Present</small></div>
+      <div class="mini-stat mini-red">  <span id="dAbsent">0</span><small>Absent</small></div>
+      <div class="mini-stat mini-blue"> <span id="dTotal">0</span><small>Total</small></div>
+      <div class="mini-stat mini-yellow"><span id="dPct">0%</span><small>Attendance %</small></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title" id="datewiseTitle">📅 Date-wise Attendance</h2>
+      </div>
+      <div id="datewiseTableBody">
+        <div class="loading-text">Select a date and click View Report</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════
+       TAB 3: STUDENT-WISE REPORT
+  ══════════════════════════════════════════════════ -->
+  <div id="pane-student" class="tab-pane hidden">
+    <div class="card control-card">
+      <div class="controls-row">
+        <div class="form-group" style="margin:0;flex:2;">
+          <label for="studentSelect" class="form-label">👤 Select Student</label>
+          <select id="studentSelect" class="form-input form-select">
+            <option value="">-- Select Student --</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin:0;flex:1;">
+          <label for="studentMonthPicker" class="form-label">📆 Month</label>
+          <input type="month" id="studentMonthPicker" class="form-input" />
+        </div>
+        <button class="btn btn-primary" onclick="loadStudentReport()">🔍 View</button>
+      </div>
+    </div>
+
+    <!-- Student info card -->
+    <div class="card student-profile-card hidden" id="studentProfileCard">
+      <div class="student-profile">
+        <div class="student-avatar" id="studentAvatar">--</div>
+        <div class="student-info">
+          <h3 id="sName">--</h3>
+          <p id="sRoll">--</p>
+          <p id="sDept">--</p>
+        </div>
+        <div class="student-pct-display">
+          <div class="big-pct" id="sPct">--%</div>
+          <div class="pct-label" id="sPctLabel">Attendance</div>
+        </div>
+      </div>
+
+      <!-- Prediction box -->
+      <div class="prediction-box" id="predictionBox">
+        <h3>🤖 AI Prediction</h3>
+        <div class="prediction-grid" id="predictionGrid"></div>
+      </div>
+    </div>
+
+    <!-- Calendar heatmap -->
+    <div class="card" id="calendarCard" style="display:none;">
+      <div class="card-header">
+        <h2 class="card-title">📅 Attendance Calendar</h2>
+      </div>
+      <div id="calendarView"></div>
+    </div>
+
+    <!-- Chart -->
+    <div class="card chart-card" id="studentChartCard" style="display:none;">
+      <div class="card-header">
+        <h2 class="card-title">📊 Weekly Breakdown</h2>
+      </div>
+      <div class="chart-container">
+        <canvas id="studentChart"></canvas>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="footer">
+  <p>Smart Attendance System &copy; 2026 | Built for College Project Submission</p>
+</footer>
+
+<script src="app.js"></script>
+<script>
+// ── Shared state ──────────────────────────────────────────────────────────────
+let monthlyChart, predChart, studentChartInst;
+let allReportStudents = [];
+
+// ── Page init ─────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', async () => {
+  const today = new Date();
+  const monthStr = today.toISOString().slice(0, 7);
+  const dateStr  = today.toISOString().split('T')[0];
+
+  document.getElementById('monthPicker').value        = monthStr;
+  document.getElementById('dateReportPicker').value   = dateStr;
+  document.getElementById('studentMonthPicker').value = monthStr;
+
+  await loadDepts();
+  await loadStudentDropdown();
+  loadMonthlyReport(); // Load default on page load
+});
+
+// ── Tab Switching ─────────────────────────────────────────────────────────────
+function showTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(b  => b.classList.remove('active'));
+  document.querySelectorAll('.tab-pane').forEach(p => { p.classList.add('hidden'); p.classList.remove('active'); });
+  document.getElementById(`tab-${tab}`).classList.add('active');
+  document.getElementById(`pane-${tab}`).classList.remove('hidden');
+  document.getElementById(`pane-${tab}`).classList.add('active');
+}
+
+// ── Load departments ──────────────────────────────────────────────────────────
+async function loadDepts() {
+  try {
+    const res  = await fetch('report.php?action=get_departments');
+    const data = await res.json();
+    const depts = data.departments || [];
+
+    ['deptFilterReport', 'deptFilterDate'].forEach(id => {
+      const sel = document.getElementById(id);
+      depts.forEach(d => {
+        const opt = document.createElement('option');
+        opt.value = d; opt.textContent = d;
+        sel.appendChild(opt);
+      });
+    });
+  } catch(e) {}
+}
+
+// ── Load student list for dropdown ───────────────────────────────────────────
+async function loadStudentDropdown() {
+  try {
+    const res  = await fetch('report.php?action=get_students');
+    const data = await res.json();
+    allReportStudents = data.students || [];
+    const sel = document.getElementById('studentSelect');
+    allReportStudents.forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s.id;
+      opt.textContent = `${s.name} (${s.roll_no}) — ${s.dept}`;
+      sel.appendChild(opt);
+    });
+  } catch(e) {}
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// MONTHLY REPORT
+// ══════════════════════════════════════════════════════════════════════════════
+async function loadMonthlyReport() {
+  const month = document.getElementById('monthPicker').value;
+  const dept  = document.getElementById('deptFilterReport').value;
+  if (!month) { alert('Select a month first'); return; }
+
+  document.getElementById('monthlyTableBody').innerHTML = '<div class="loading-text">Loading report...</div>';
+
+  try {
+    const res  = await fetch(`report.php?action=monthly&month=${month}`);
+    const data = await res.json();
+    if (!data.success) throw new Error(data.message);
+
+    let records = data.records;
+    if (dept) records = records.filter(r => r.dept === dept);
+
+    document.getElementById('monthLabel').textContent = new Date(month + '-01').toLocaleDateString('en-IN', { month:'long', year:'numeric' });
+    document.getElementById('monthlyChartArea').style.display = 'grid';
+
+    renderMonthlyChart(records);
+    renderPredictionChart(records);
+    renderMonthlyTable(records);
+
+  } catch (err) {
+    document.getElementById('monthlyTableBody').innerHTML = `<div class="error-state">❌ ${err.message}</div>`;
+  }
+}
+
+function renderMonthlyTable(records) {
+  if (!records.length) {
+    document.getElementById('monthlyTableBody').innerHTML = '<div class="empty-state">No records found.</div>';
+    return;
+  }
+
+  const html = `
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>#</th><th>Name</th><th>Roll No</th><th>Dept</th>
+            <th>Present</th><th>Absent</th><th>Total</th><th>%</th>
+            <th>Prediction</th><th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${records.map((r, i) => {
+            const pct = parseFloat(r.percentage);
+            const safe = pct >= 75;
+            const pred = r.prediction;
+            const willFall = pred?.will_fall_below_75;
+            return `
+            <tr class="${!safe ? 'shortage-row' : ''}">
+              <td>${i + 1}</td>
+              <td><strong>${escHtml(r.name)}</strong></td>
+              <td><span class="roll-badge">${escHtml(r.roll_no)}</span></td>
+              <td>${escHtml(r.dept)}</td>
+              <td class="text-green">${r.present_days}</td>
+              <td class="text-red">${r.absent_days}</td>
+              <td>${r.total_days}</td>
+              <td>
+                <span class="pct-badge ${safe ? 'pct-safe' : 'pct-danger'}">${pct}%</span>
+              </td>
+              <td>
+                ${pred ? `
+                  <div class="pred-mini">
+                    <span class="${willFall ? 'text-red' : 'text-green'}">
+                      ${willFall ? '⚠️' : '✅'} ${pred.expected_case}%
+                    </span>
+                    ${pred.needs_to_attend > 0 ? `<br><small class="text-orange">Needs ${pred.needs_to_attend} more classes</small>` : ''}
+                  </div>
+                ` : 'N/A'}
+              </td>
+              <td>
+                ${!safe ? '<span class="alert-badge">⚠️ Shortage</span>'
+                        : '<span class="safe-badge">✅ Good</span>'}
+              </td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>`;
+  document.getElementById('monthlyTableBody').innerHTML = html;
+}
+
+function renderMonthlyChart(records) {
+  const labels = records.map(r => r.roll_no);
+  const data   = records.map(r => parseFloat(r.percentage));
+  const colors = data.map(v => v >= 75 ? 'rgba(16,185,129,0.85)' : 'rgba(239,68,68,0.85)');
+
+  if (monthlyChart) monthlyChart.destroy();
+  const ctx = document.getElementById('monthlyBarChart').getContext('2d');
+  monthlyChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Attendance %',
+        data,
+        backgroundColor: colors,
+        borderRadius: 6,
+        borderSkipped: false
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            title: (items) => records[items[0].dataIndex]?.name,
+            label: ctx => ` ${ctx.raw}% attendance`
+          }
+        }
+      },
+      scales: {
+        y: {
+          beginAtZero: true, max: 100,
+          ticks: { color: '#94a3b8', callback: v => v + '%' },
+          grid: { color: 'rgba(148,163,184,0.1)' }
+        },
+        x: { ticks: { color: '#94a3b8', font: { size: 11 } }, grid: { display: false } }
+      }
+    }
+  });
+}
+
+function renderPredictionChart(records) {
+  const withData = records.filter(r => r.total_days > 0);
+  const labels = withData.map(r => r.roll_no);
+  const current = withData.map(r => parseFloat(r.percentage));
+  const predicted = withData.map(r => r.prediction?.expected_case ?? 0);
+
+  if (predChart) predChart.destroy();
+  const ctx = document.getElementById('predictionChart').getContext('2d');
+  predChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Current %',   data: current,   borderColor: '#3B82F6', backgroundColor: 'rgba(59,130,246,0.15)', tension: 0.4, pointRadius: 5 },
+        { label: 'Predicted %', data: predicted, borderColor: '#F59E0B', backgroundColor: 'rgba(245,158,11,0.15)', tension: 0.4, pointRadius: 5, borderDash: [5,5] }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom', labels: { color: '#94a3b8' } }
+      },
+      scales: {
+        y: {
+          beginAtZero: true, max: 100,
+          ticks: { color: '#94a3b8', callback: v => v + '%' },
+          grid: { color: 'rgba(148,163,184,0.1)' }
+        },
+        x: { ticks: { color: '#94a3b8' }, grid: { display: false } }
+      }
+    }
+  });
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// DATE-WISE REPORT
+// ══════════════════════════════════════════════════════════════════════════════
+async function loadDatewiseReport() {
+  const date = document.getElementById('dateReportPicker').value;
+  const dept = document.getElementById('deptFilterDate').value;
+  if (!date) { alert('Select a date first'); return; }
+
+  document.getElementById('datewiseTableBody').innerHTML = '<div class="loading-text">Loading...</div>';
+
+  try {
+    const url = `report.php?action=datewise&date=${date}${dept ? '&dept=' + encodeURIComponent(dept) : ''}`;
+    const res  = await fetch(url);
+    const data = await res.json();
+    if (!data.success) throw new Error(data.message);
+
+    document.getElementById('datewiseTitle').textContent =
+      `📅 Attendance on ${new Date(date + 'T00:00:00').toLocaleDateString('en-IN', { weekday:'long', year:'numeric', month:'long', day:'numeric' })}`;
+
+    // Mini stats
+    document.getElementById('dateStatCards').style.display = 'flex';
+    document.getElementById('dPresent').textContent = data.present_count;
+    document.getElementById('dAbsent').textContent  = data.absent_count;
+    document.getElementById('dTotal').textContent   = data.total;
+    document.getElementById('dPct').textContent     =
+      data.total ? Math.round(data.present_count * 100 / data.total) + '%' : '0%';
+
+    if (!data.records.length) {
+      document.getElementById('datewiseTableBody').innerHTML = '<div class="empty-state">No attendance data for this date.</div>';
+      return;
+    }
+
+    const html = `
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr><th>#</th><th>Name</th><th>Roll No</th><th>Department</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            ${data.records.map((r, i) => `
+              <tr class="${r.status === 'Absent' ? 'shortage-row' : r.status === 'Present' ? 'row-safe' : ''}">
+                <td>${i + 1}</td>
+                <td><strong>${escHtml(r.name)}</strong></td>
+                <td><span class="roll-badge">${escHtml(r.roll_no)}</span></td>
+                <td>${escHtml(r.dept)}</td>
+                <td>
+                  ${r.status === 'Present' ? '<span class="safe-badge">✅ Present</span>'
+                  : r.status === 'Absent'  ? '<span class="alert-badge">❌ Absent</span>'
+                  : '<span class="badge-neutral">— Not Marked</span>'}
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>`;
+    document.getElementById('datewiseTableBody').innerHTML = html;
+  } catch (err) {
+    document.getElementById('datewiseTableBody').innerHTML = `<div class="error-state">❌ ${err.message}</div>`;
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// STUDENT-WISE REPORT
+// ══════════════════════════════════════════════════════════════════════════════
+async function loadStudentReport() {
+  const id    = document.getElementById('studentSelect').value;
+  const month = document.getElementById('studentMonthPicker').value;
+  if (!id)    { alert('Select a student');   return; }
+  if (!month) { alert('Select a month');     return; }
+
+  document.getElementById('studentProfileCard').classList.add('hidden');
+  document.getElementById('calendarCard').style.display   = 'none';
+  document.getElementById('studentChartCard').style.display = 'none';
+
+  try {
+    const res  = await fetch(`report.php?action=student&id=${id}&month=${month}`);
+    const data = await res.json();
+    if (!data.success) throw new Error(data.message);
+
+    // Profile card
+    const s = data.student;
+    document.getElementById('studentAvatar').textContent = s.name.charAt(0).toUpperCase();
+    document.getElementById('sName').textContent = s.name;
+    document.getElementById('sRoll').textContent = `Roll: ${s.roll_no}`;
+    document.getElementById('sDept').textContent = s.dept;
+    document.getElementById('sPct').textContent  = data.percentage + '%';
+    document.getElementById('sPctLabel').textContent = data.shortage ? '⚠️ SHORTAGE' : '✅ Good Standing';
+    document.getElementById('sPct').style.color = data.shortage ? '#ef4444' : '#10b981';
+    document.getElementById('studentProfileCard').classList.remove('hidden');
+
+    // Prediction (fetch from monthly)
+    const mRes  = await fetch(`report.php?action=monthly&month=${month}`);
+    const mData = await mRes.json();
+    const sRec  = mData.records?.find(r => r.id == id);
+    if (sRec?.prediction) renderPredictionBox(sRec.prediction);
+
+    // Calendar
+    renderCalendar(data.records, month);
+    document.getElementById('calendarCard').style.display = 'block';
+
+    // Chart
+    renderStudentChart(data.records);
+    document.getElementById('studentChartCard').style.display = 'block';
+
+  } catch (err) {
+    alert('Error: ' + err.message);
+  }
+}
+
+function renderPredictionBox(pred) {
+  const html = `
+    <div class="pred-item pred-curr">
+      <div class="pred-val">${pred.expected_case}%</div>
+      <div class="pred-lbl">📊 Expected by Month-End</div>
+    </div>
+    <div class="pred-item pred-best">
+      <div class="pred-val">${pred.best_case}%</div>
+      <div class="pred-lbl">🟢 Best Case (100% remaining)</div>
+    </div>
+    <div class="pred-item pred-worst">
+      <div class="pred-val">${pred.worst_case}%</div>
+      <div class="pred-lbl">🔴 Worst Case (0% remaining)</div>
+    </div>
+    <div class="pred-item ${pred.will_fall_below_75 ? 'pred-danger' : 'pred-safe'}">
+      <div class="pred-val">${pred.will_fall_below_75 ? '⚠️ AT RISK' : '✅ SAFE'}</div>
+      <div class="pred-lbl">
+        ${pred.will_fall_below_75
+          ? `Predicted to fall below 75%. Needs ${pred.needs_to_attend} more classes.`
+          : 'Expected to maintain ≥75% attendance'}
+      </div>
+    </div>`;
+  document.getElementById('predictionGrid').innerHTML = html;
+}
+
+function renderCalendar(records, month) {
+  const map = {};
+  records.forEach(r => { map[r.date] = r.status; });
+
+  const [year, mon] = month.split('-').map(Number);
+  const daysInMonth = new Date(year, mon, 0).getDate();
+  const firstDay    = new Date(year, mon - 1, 1).getDay();
+
+  let html = '<div class="calendar"><div class="cal-header">';
+  ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(d => {
+    html += `<div class="cal-day-name">${d}</div>`;
+  });
+  html += '</div><div class="cal-grid">';
+
+  // Empty cells before 1st
+  for (let i = 0; i < firstDay; i++) html += '<div class="cal-cell empty"></div>';
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = `${month}-${String(d).padStart(2, '0')}`;
+    const status  = map[dateStr];
+    const cls     = status === 'Present' ? 'cal-present' : status === 'Absent' ? 'cal-absent' : 'cal-none';
+    const emoji   = status === 'Present' ? '✅' : status === 'Absent' ? '❌' : '';
+    html += `<div class="cal-cell ${cls}" title="${dateStr}: ${status || 'Not Marked'}">
+               <span class="cal-num">${d}</span>
+               <span class="cal-emoji">${emoji}</span>
+             </div>`;
+  }
+
+  html += '</div><div class="cal-legend">';
+  html += '<span class="cal-leg cal-present">✅ Present</span>';
+  html += '<span class="cal-leg cal-absent">❌ Absent</span>';
+  html += '<span class="cal-leg cal-none">— Not Marked</span>';
+  html += '</div></div>';
+  document.getElementById('calendarView').innerHTML = html;
+}
+
+function renderStudentChart(records) {
+  const labels = records.map(r => new Date(r.date + 'T00:00:00').toLocaleDateString('en-IN', { month:'short', day:'numeric' }));
+  const data   = records.map(r => r.status === 'Present' ? 1 : 0);
+  const colors = data.map(v => v === 1 ? 'rgba(16,185,129,0.85)' : 'rgba(239,68,68,0.85)');
+
+  if (studentChartInst) studentChartInst.destroy();
+  const ctx = document.getElementById('studentChart').getContext('2d');
+  studentChartInst = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Attendance',
+        data,
+        backgroundColor: colors,
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => ctx.raw === 1 ? ' Present' : ' Absent'
+          }
+        }
+      },
+      scales: {
+        y: { display: false, beginAtZero: true, max: 1 },
+        x: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { display: false } }
+      }
+    }
+  });
+}
+</script>
+</body>
+</html>

@@ -1,141 +1,321 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mark Attendance - Smart Attendance</title>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Mark daily attendance for students." />
+  <title>Mark Attendance | Smart Attendance System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-    <nav>
-        <div class="brand">
-            <img src="logo.png" alt="Logo" style="height: 32px; border-radius: 4px;">
-            Smart Attendance
-        </div>
-        <div class="nav-links">
-            <a href="index.html">Dashboard</a>
-            <a href="add_student.html">Add Student</a>
-            <a href="mark_attendance.html" class="active">Mark Attendance</a>
-            <a href="report.html">Reports</a>
-            <a href="settings.html">Settings</a>
-        </div>
-    </nav>
-    <div class="container">
-        <div class="card">
-            <h2>Mark Daily Attendance</h2>
-            <div id="alert-box" class="alert" style="display:none;"></div>
-            
-            <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
-                <div class="form-group" style="flex: 1; min-width: 200px;">
-                    <label>Select Department</label>
-                    <select id="dept" onchange="loadStudents()">
-                        <option value="">-- Choose --</option>
-                        <option value="Computer Science">Computer Science</option>
-                        <option value="Electronics and Communication">Electronics and Communication</option>
-                        <option value="Information Technology">Information Technology</option>
-                        <option value="Mechanical Engineering">Mechanical Engineering</option>
-                    </select>
-                </div>
-                <div class="form-group" style="flex: 1; min-width: 200px;">
-                    <label>Date</label>
-                    <input type="date" id="date" onchange="loadStudents()">
-                </div>
-            </div>
-        </div>
 
-        <div class="card" id="studentListCard" style="display:none;">
-            <h3>Student List</h3>
-            <form id="attendanceForm">
-                <div class="table-responsive">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Roll Number</th>
-                                <th>Name</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody id="studentTableBody">
-                            <!-- Injected by JavaScript Native Fetch -->
-                        </tbody>
-                    </table>
-                </div>
-                <div style="margin-top: 1.5rem;">
-                    <button type="submit">Save Attendance Data</button>
-                </div>
-            </form>
-        </div>
+<!-- NAVBAR -->
+<nav class="navbar" id="navbar">
+  <div class="nav-container">
+    <div class="nav-brand">
+      <div class="nav-logo">📊</div>
+      <div>
+        <span class="nav-title">SmartAttend</span>
+        <span class="nav-subtitle">Attendance System</span>
+      </div>
     </div>
+    <button class="hamburger" id="hamburger" aria-label="Toggle menu" onclick="toggleMenu()">
+      <span></span><span></span><span></span>
+    </button>
+    <ul class="nav-links" id="navLinks">
+      <li><a href="index.html" class="nav-link" id="nav-home">🏠 Home</a></li>
+      <li><a href="add_student.html" class="nav-link" id="nav-add">➕ Add Student</a></li>
+      <li><a href="mark_attendance.html" class="nav-link active" id="nav-mark">✅ Mark Attendance</a></li>
+      <li><a href="report.html" class="nav-link" id="nav-report">📈 Reports</a></li>
+    </ul>
+  </div>
+</nav>
 
-    <script>
-        // Set date to today instantly
-        document.getElementById('date').valueAsDate = new Date();
-        
-        function loadStudents() {
-            const dept = document.getElementById('dept').value;
-            const date = document.getElementById('date').value;
-            if (!dept) {
-                document.getElementById('studentListCard').style.display = 'none';
-                return;
-            }
+<main class="main-content">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">✅ Mark Attendance</h1>
+      <p class="page-subtitle">Select a date and mark each student's attendance</p>
+    </div>
+    <!-- Live counter badge -->
+    <div class="header-actions">
+      <span class="attendance-counter" id="counterBadge">0 / 0 Marked</span>
+    </div>
+  </div>
 
-            fetch(`api_mark_attendance.php?dept=${encodeURIComponent(dept)}&date=${date}`)
-            .then(res => res.json())
-            .then(students => {
-                const tbody = document.getElementById('studentTableBody');
-                tbody.innerHTML = '';
-                
-                if (students.length === 0) {
-                    document.getElementById('studentListCard').style.display = 'none';
-                    return;
-                }
-                
-                document.getElementById('studentListCard').style.display = 'block';
-                
-                students.forEach(s => {
-                    const tr = document.createElement('tr');
-                    const checkedPresent = s.current_status === 'Present' ? 'checked' : '';
-                    const checkedAbsent = s.current_status === 'Absent' ? 'checked' : '';
-                    
-                    tr.innerHTML = `
-                        <td>${s.roll_no}</td>
-                        <td>${s.name}</td>
-                        <td>
-                            <div class="status-radios">
-                                <label><input type="radio" required name="status_${s.id}" value="Present" ${checkedPresent}> <span style="color: var(--success); font-weight: 500;">Present</span></label>
-                                <label><input type="radio" required name="status_${s.id}" value="Absent" ${checkedAbsent}> <span style="color: var(--danger); font-weight: 500;">Absent</span></label>
-                            </div>
-                        </td>
-                    `;
-                    tbody.appendChild(tr);
-                });
-            });
-        }
+  <!-- ── Date Selector & Controls ──────────────────── -->
+  <div class="card control-card">
+    <div class="controls-row">
+      <div class="form-group" style="margin:0;flex:1;">
+        <label for="attendanceDate" class="form-label">📅 Select Date</label>
+        <input type="date" id="attendanceDate" class="form-input date-input"
+               max="" value="" />
+      </div>
+      <div class="form-group" style="margin:0;flex:1;">
+        <label for="deptFilter" class="form-label">🏫 Filter by Department</label>
+        <select id="deptFilter" class="form-input form-select" onchange="filterStudents()">
+          <option value="">All Departments</option>
+        </select>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-success" onclick="markAll('Present')" id="markPresentBtn">✅ All Present</button>
+        <button class="btn btn-danger"  onclick="markAll('Absent')"  id="markAbsentBtn">❌ All Absent</button>
+      </div>
+    </div>
+  </div>
 
-        document.getElementById('attendanceForm').addEventListener('submit', function(e) {
-            e.preventDefault();
-            const date = document.getElementById('date').value;
-            const payload = { date: date, status: {} };
-            
-            const inputs = document.querySelectorAll('input[type="radio"]:checked');
-            inputs.forEach(input => {
-                const studentId = input.name.split('_')[1];
-                payload.status[studentId] = input.value;
-            });
+  <!-- ── Attendance Table ───────────────────────────── -->
+  <div class="card" id="attendanceCard">
+    <div class="card-header">
+      <h2 class="card-title">📋 Student Attendance List</h2>
+      <div class="progress-bar-wrap">
+        <div class="progress-bar" id="progressBar" style="width:0%"></div>
+      </div>
+    </div>
+    <div id="attendanceTableWrap">
+      <div class="loading-text">Loading students...</div>
+    </div>
+  </div>
 
-            fetch('api_mark_attendance.php', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            })
-            .then(res => res.json())
-            .then(data => {
-                const alertBox = document.getElementById('alert-box');
-                alertBox.style.display = 'block';
-                alertBox.innerText = data.message;
-                alertBox.className = data.status === 'success' ? 'alert alert-success' : 'alert alert-danger';
-            });
-        });
-    </script>
+  <!-- ── Save Button ────────────────────────────────── -->
+  <div class="save-footer" id="saveFooter">
+    <div class="save-summary" id="saveSummary">Select date and mark attendance</div>
+    <button class="btn btn-primary btn-save" id="saveBtn" onclick="saveAttendance()" disabled>
+      💾 Save Attendance
+    </button>
+  </div>
+
+  <!-- Message -->
+  <div id="saveMessage" class="form-message hidden"></div>
+</main>
+
+<footer class="footer">
+  <p>Smart Attendance System &copy; 2026 | Built for College Project Submission</p>
+</footer>
+
+<script src="app.js"></script>
+<script>
+// ── Global state ──────────────────────────────────────────────────────────────
+let allStudents   = [];    // Full list from server
+let filterDept    = '';    // Currently active dept filter
+let attendanceMap = {};    // student_id → 'Present' | 'Absent'
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  const dateInput = document.getElementById('attendanceDate');
+  const today     = new Date().toISOString().split('T')[0];
+  dateInput.max   = today;
+  dateInput.value = today;
+
+  dateInput.addEventListener('change', () => loadStudents(dateInput.value));
+  loadStudents(today);
+  loadDepts();
+});
+
+// ── Load departments for filter dropdown ──────────────────────────────────────
+async function loadDepts() {
+  try {
+    const res  = await fetch('report.php?action=get_departments');
+    const data = await res.json();
+    const sel  = document.getElementById('deptFilter');
+    (data.departments || []).forEach(d => {
+      const opt = document.createElement('option');
+      opt.value = d; opt.textContent = d;
+      sel.appendChild(opt);
+    });
+  } catch(e) {}
+}
+
+// ── Fetch students for the selected date ──────────────────────────────────────
+async function loadStudents(date) {
+  document.getElementById('attendanceTableWrap').innerHTML = '<div class="loading-text">Loading...</div>';
+  document.getElementById('saveBtn').disabled = true;
+
+  try {
+    const res  = await fetch(`mark_attendance.php?action=get_students&date=${date}`);
+    const data = await res.json();
+    if (!data.success) throw new Error(data.message);
+
+    allStudents   = data.students || [];
+    attendanceMap = {};
+
+    // Pre-fill attendance map with server data
+    allStudents.forEach(s => {
+      attendanceMap[s.id] = (s.status === 'Present' || s.status === 'Absent') ? s.status : null;
+    });
+
+    renderTable();
+  } catch (err) {
+    document.getElementById('attendanceTableWrap').innerHTML =
+      `<div class="error-state">❌ Error: ${err.message}. Is the PHP server running?</div>`;
+  }
+}
+
+// ── Render attendance table ───────────────────────────────────────────────────
+function renderTable() {
+  const dept    = document.getElementById('deptFilter').value;
+  const visible = dept ? allStudents.filter(s => s.dept === dept) : allStudents;
+
+  if (visible.length === 0) {
+    document.getElementById('attendanceTableWrap').innerHTML =
+      '<div class="empty-state">No students found for this filter.</div>';
+    updateCounter();
+    return;
+  }
+
+  // Group by dept
+  const grouped = {};
+  visible.forEach(s => {
+    if (!grouped[s.dept]) grouped[s.dept] = [];
+    grouped[s.dept].push(s);
+  });
+
+  let html = '<div class="table-wrapper"><table class="data-table attendance-table"><thead><tr>';
+  html += '<th>#</th><th>Name</th><th>Roll No</th><th>Department</th>';
+  html += '<th class="col-present">✅ Present</th><th class="col-absent">❌ Absent</th></tr></thead><tbody>';
+
+  let rowIndex = 1;
+  Object.entries(grouped).forEach(([deptName, students]) => {
+    html += `<tr class="dept-separator"><td colspan="6">🏫 ${escHtml(deptName)}</td></tr>`;
+    students.forEach(s => {
+      const status  = attendanceMap[s.id];
+      const isPres  = status === 'Present';
+      const isAbs   = status === 'Absent';
+      const rowClass = isPres ? 'row-present' : isAbs ? 'row-absent' : '';
+      html += `
+        <tr class="${rowClass}" id="row-${s.id}">
+          <td>${rowIndex++}</td>
+          <td><strong>${escHtml(s.name)}</strong></td>
+          <td><span class="roll-badge">${escHtml(s.roll_no)}</span></td>
+          <td>${escHtml(s.dept)}</td>
+          <td>
+            <label class="toggle-btn toggle-present ${isPres ? 'active' : ''}">
+              <input type="radio" name="att_${s.id}" value="Present"
+                     ${isPres ? 'checked' : ''}
+                     onchange="setStatus(${s.id}, 'Present')" />
+              Present
+            </label>
+          </td>
+          <td>
+            <label class="toggle-btn toggle-absent ${isAbs ? 'active' : ''}">
+              <input type="radio" name="att_${s.id}" value="Absent"
+                     ${isAbs ? 'checked' : ''}
+                     onchange="setStatus(${s.id}, 'Absent')" />
+              Absent
+            </label>
+          </td>
+        </tr>`;
+    });
+  });
+
+  html += '</tbody></table></div>';
+  document.getElementById('attendanceTableWrap').innerHTML = html;
+  updateCounter();
+}
+
+// ── Set attendance status for one student ─────────────────────────────────────
+function setStatus(id, status) {
+  attendanceMap[id] = status;
+  const row = document.getElementById(`row-${id}`);
+  if (row) {
+    row.className = status === 'Present' ? 'row-present' : 'row-absent';
+    row.querySelectorAll('.toggle-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.querySelector('input').value === status);
+    });
+  }
+  updateCounter();
+}
+
+// ── Mark all students present or absent ──────────────────────────────────────
+function markAll(status) {
+  const dept    = document.getElementById('deptFilter').value;
+  const targets = dept ? allStudents.filter(s => s.dept === dept) : allStudents;
+  targets.forEach(s => {
+    attendanceMap[s.id] = status;
+    // Update radio buttons
+    const radios = document.querySelectorAll(`input[name="att_${s.id}"]`);
+    radios.forEach(r => r.checked = r.value === status);
+    const row = document.getElementById(`row-${s.id}`);
+    if (row) {
+      row.className = status === 'Present' ? 'row-present' : 'row-absent';
+      row.querySelectorAll('.toggle-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.querySelector('input').value === status);
+      });
+    }
+  });
+  updateCounter();
+}
+
+// ── Filter by department ──────────────────────────────────────────────────────
+function filterStudents() {
+  filterDept = document.getElementById('deptFilter').value;
+  renderTable();
+}
+
+// ── Update progress counter ───────────────────────────────────────────────────
+function updateCounter() {
+  const marked = Object.values(attendanceMap).filter(v => v !== null).length;
+  const total  = allStudents.length;
+  const pct    = total > 0 ? Math.round(marked / total * 100) : 0;
+  const present= Object.values(attendanceMap).filter(v => v === 'Present').length;
+
+  document.getElementById('counterBadge').textContent = `${marked} / ${total} Marked`;
+  document.getElementById('progressBar').style.width  = pct + '%';
+  document.getElementById('saveSummary').textContent  =
+    `${present} Present · ${marked - present} Absent · ${total - marked} Unmarked`;
+  document.getElementById('saveBtn').disabled = marked === 0;
+}
+
+// ── Save attendance to server ─────────────────────────────────────────────────
+async function saveAttendance() {
+  const date = document.getElementById('attendanceDate').value;
+  if (!date) { alert('Please select a date.'); return; }
+
+  // Build attendance array (only marked students)
+  const attendance = Object.entries(attendanceMap)
+    .filter(([, status]) => status !== null)
+    .map(([student_id, status]) => ({ student_id: parseInt(student_id), status }));
+
+  if (attendance.length === 0) {
+    showSaveMessage('error', '❌ No attendance marked to save.');
+    return;
+  }
+
+  const btn = document.getElementById('saveBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Saving...';
+
+  try {
+    const res  = await fetch('mark_attendance.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ date, attendance })
+    });
+    const data = await res.json();
+    if (data.success) {
+      showSaveMessage('success', `✅ ${data.message}`);
+      loadStudents(date); // Reload to verify
+    } else {
+      showSaveMessage('error', `❌ ${data.message}`);
+    }
+  } catch (err) {
+    showSaveMessage('error', '❌ Server error. Is PHP running?');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '💾 Save Attendance';
+  }
+}
+
+function showSaveMessage(type, msg) {
+  const el = document.getElementById('saveMessage');
+  el.className = `form-message ${type}`;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  setTimeout(() => el.classList.add('hidden'), 5000);
+}
+</script>
 </body>
 </html>
